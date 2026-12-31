@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import xlsx from "xlsx";
 
-import { parse as parseXSLX } from "../../src";
+import { build as buildXSLX, parse as parseXSLX, parseMetadata as parseXSLXMetadata } from "../../src";
 import { readBufferFixture, readFixture } from "../utils";
 
 describe("node-xlsx parser", () => {
@@ -48,6 +48,19 @@ describe("node-xlsx parser", () => {
       ),
     );
     expect(result).toEqual(expected);
+  });
+  it("should keep the workbook order for sheets with numeric names", () => {
+    const names = ["Summary", "2024", "2023"];
+    const buffer = buildXSLX(names.map((name) => ({ name, data: [[name]] })));
+    expect(parseXSLX(buffer)).toEqual(names.map((name) => ({ name, data: [[name]] })));
+    expect(parseXSLXMetadata(buffer).map(({ name }) => name)).toEqual(names);
+  });
+  it("should only return the sheets selected by the sheets option", () => {
+    const buffer = buildXSLX(["Summary", "2024", "2023"].map((name) => ({ name, data: [[name]] })));
+    expect(parseXSLX(buffer, { sheets: ["2024", "Summary"] }).map(({ name }) => name)).toEqual([
+      "Summary",
+      "2024",
+    ]);
   });
   it("should give a range function a sheet it can read cells from", () => {
     const file = "test/fixtures/test.xlsx";

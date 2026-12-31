@@ -10,6 +10,7 @@ import {
   RowInfo,
   Sheet2JSONOpts,
   utils,
+  WorkBook as XLSXWorkBook,
   write,
   WritingOptions,
 } from "xlsx";
@@ -45,6 +46,10 @@ const readWorkBook = (mixed: unknown, options: ParsingOptions) => {
   return read(mixed, needsBufferType ? { type: "buffer", ...options } : options);
 };
 
+// Object.keys(workBook.Sheets) would move integer-like names such as "2024" to the front, so rely on SheetNames for the
+// order. It also lists sheets that were skipped by the `sheets` option, which are missing from Sheets
+const getSheetNames = ({ SheetNames, Sheets }: XLSXWorkBook) => SheetNames.filter((name) => Sheets[name]);
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const parse = <T = any[]>(mixed: unknown, options: Sheet2JSONOpts & ParsingOptions = {}) => {
   const { dateNF, header = 1, range, blankrows, defval, raw = true, rawNumbers, ...otherOptions } = options;
@@ -52,7 +57,7 @@ export const parse = <T = any[]>(mixed: unknown, options: Sheet2JSONOpts & Parsi
   // sparse sheets allow, and sheet_to_json does not fill blank dense rows with defval
   const dense = typeof range !== "function" && defval === undefined;
   const workBook = readWorkBook(mixed, { dateNF, raw, dense, ...otherOptions });
-  return Object.keys(workBook.Sheets).map((name) => {
+  return getSheetNames(workBook).map((name) => {
     const sheet = workBook.Sheets[name]!;
     return {
       name,
@@ -71,7 +76,7 @@ export const parse = <T = any[]>(mixed: unknown, options: Sheet2JSONOpts & Parsi
 
 export const parseMetadata = (mixed: unknown, options: ParsingOptions = {}) => {
   const workBook = readWorkBook(mixed, options);
-  return Object.keys(workBook.Sheets).map((name) => {
+  return getSheetNames(workBook).map((name) => {
     const sheet = workBook.Sheets[name]!;
     return { name, data: sheet["!ref"] ? utils.decode_range(sheet["!ref"]) : null };
   });
